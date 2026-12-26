@@ -1,0 +1,23 @@
+groups:
+  - name: web3-nodes
+    rules:
+      - alert: NodeDown
+        expr: web3_node_up == 0
+        for: 2m
+        labels: {severity: critical}
+        annotations: {summary: "{{ $labels.node }} does not answer"}
+      - alert: NodeBehind
+        expr: web3_node_synced == 0 and web3_node_up == 1
+        for: 10m
+        labels: {severity: warning}
+        annotations: {summary: "{{ $labels.node }} is behind the network"}
+      - alert: NodeStalled
+        expr: changes(web3_node_height[5m]) == 0 and web3_node_up == 1
+        for: 2m
+        labels: {severity: critical}
+        annotations: {summary: "{{ $labels.node }} stopped making progress"}
+      - alert: NodeFewPeers
+        expr: web3_node_peers < 3
+        for: 10m
+        labels: {severity: warning}
+        annotations: {summary: "{{ $labels.node }} has {{ $value }} peers"}

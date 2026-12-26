@@ -1,0 +1,46 @@
+name: test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - run: pip install pytest==9.2.0 ruff==0.17.8
+      - run: ruff check . && ruff format --check .
+      - run: pytest -q
+      - name: Check the alert rules
+        run: docker run --rm -v "$PWD/deploy:/rules:ro" --entrypoint promtool prom/prometheus:v3.1.0 check rules /rules/alerts.yml
+
+  real-node:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Start a real Ethereum node in development mode
+        run: |
+          docker network create web3
+          docker run -d --name geth --network web3 ethereum/client-go:stable \
+            --dev --dev.period 1 --http --http.addr 0.0.0.0 --http.vhosts '*' --http.api eth,net
+          echo '{"nodes":[{"name":"geth","type":"evm","url":"http://geth:8545"}]}' > ci-nodes.json
+          docker build -t monitor .
+          docker run -d --name monitor --network web3 -p 9400:9400 --read-only --cap-drop ALL \
+            -v "$PWD/ci-nodes.json:/app/nodes.json:ro" monitor
+      - name: The running node is reported as synced
+        run: |
+          for _ in $(seq 30); do curl -fsS localhost:9400/metrics > metrics.txt && grep -q 'web3_node_synced{node="geth",type="evm"} 1' metrics.txt && break; sleep 2; done
+          cat metrics.txt
+          grep -q 'web3_node_synced{node="geth",type="evm"} 1' metrics.txt
+      - name: A stopped node is reported as down
+        run: |
+          docker stop geth
+          curl -fsS localhost:9400/metrics | grep 'web3_node_up{node="geth",type="evm"} 0'

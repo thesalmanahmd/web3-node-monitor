@@ -1,0 +1,6 @@
+global: {scrape_interval: 30s, scrape_timeout: 25s}
+rule_files: [alerts.yml]
+scrape_configs:
+  - job_name: web3-nodes
+    static_configs:
+      - targets: ["monitor:9400"]
