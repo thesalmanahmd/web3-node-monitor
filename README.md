@@ -20,6 +20,7 @@ python node_monitor.py check
 NODE                 STATE          HEIGHT  PEERS    AGE
 ethereum             synced       26714537     28      3
 xdc                  synced      110761515     37      3
+xrpl                 synced      109250812      -      7
 solana               synced      486197715      -      -
 bittensor            synced        9806984    149      -
 ```
